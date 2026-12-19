@@ -31,4 +31,4 @@ Python 3, `numpy`, `matplotlib`, `biopython` (`Bio.PDB`).
 
 ## Note
 
-This is the canonical copy of a script duplicated identically across every `Rank1/`, `Rank1-3/`, and `All_Rank1-3/2_GlobalMatrix/` (and their `Relaxed`/`Nonrelaxed`/`Combined` subfolders) in `1_MVP-PreDock/` — these templates were synced from the working copies on 2026-11-21 (the previous versions are in `_backup_Scripts_20261121_*` one level up).
+This is the canonical copy of a script duplicated identically across every `Rank1/2_GlobalMatrix/` and `Rank1-3/2_GlobalMatrix/` (and their `Relaxed`/`Nonrelaxed`/`Combined` subfolders) in `1_MVP-PreDock/` — these templates were synced from the working copies on 2026-11-21 (the previous versions are in `_backup_Scripts_20261121_*` one level up).

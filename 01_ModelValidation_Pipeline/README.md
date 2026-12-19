@@ -14,7 +14,7 @@
 bash model_validation_pipeline.sh [/path/to/your/data/dir]
 ```
 
-The argument is the **base directory** for one analysis run — it must be laid out like `Rank1/`, `Rank1-3/`, or `All_Rank1-3/` elsewhere in this project (i.e. containing `1_LigandSphere/`, `2_GlobalMatrix/`, `3_ResidueMatrix/`, and optionally `4_Hole2/`). If omitted, it falls back to a hardcoded default path — pass your own path rather than relying on that.
+The argument is the **base directory** for one analysis run — it must be laid out like `Rank1/` or `Rank1-3/` elsewhere in this project (i.e. containing `1_LigandSphere/`, `2_GlobalMatrix/`, `3_ResidueMatrix/`, and optionally `4_Hole2/`). If omitted, it falls back to a hardcoded default path — pass your own path rather than relying on that.
 
 ### Optional environment overrides
 
@@ -31,4 +31,4 @@ This script calls into the scripts in [`../02_GlobalRMSD_Matrix`](../02_GlobalRM
 
 ## Note
 
-This is the canonical copy. The actual per-run copies that produced existing results live under `1_MVP-PreDock/Rank1/`, `1_MVP-PreDock/Rank1-3/`, and `1_MVP-PreDock/All_Rank1-3/` — they are untouched by this reorganization.
+This is the canonical copy. The actual per-run copies that produced existing results live under `1_MVP-PreDock/Rank1/` and `1_MVP-PreDock/Rank1-3/` — they are untouched by this reorganization.

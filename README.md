@@ -22,7 +22,7 @@ The project's overall workflow runs roughly in this order:
 
 Stages 1–5 validate AlphaFold-derived models before docking/MD (pre-dock). Stage 8 docks the ligand into those validated models. Stage 6 looks at apo MD starting structures. Stage 7 analyzes the production ligand-bound MD trajectories.
 
-**Which model set this manuscript uses:** the reported MD simulations (stages 6–7) and the manuscript's main validation figures are based on the Rank 1 AlphaFold2 model per system. Rank1-3 (top three AF2 models per system) pre-docking validation analysis also exists in this project (stages 1–4) as a broader robustness check, but is not the primary dataset behind this manuscript's results.
+**Which model set this manuscript uses:** Rank 1 (the top-ranked AlphaFold2 model per system) is the model set that moved forward through docking and MD — the reported MD simulations (stages 6–7) and the manuscript's main validation figures are all based on it. Rank1-3 (top three AF2 models per system) pre-docking validation analysis also exists in this project (stages 1–4) as a broader robustness check, but did not continue past model validation.
 
 **Shared utilities**
 label_cleaner.py (in folders 02, 03, 04) — normalizes AlphaFold-style filenames into short run labels. Identical across all three; kept per-folder so each is self-contained and copy-pasteable to a new run directory, matching how the project already duplicates it.
@@ -31,10 +31,10 @@ apo_utils.py (folder 06) and md_utils.py (folder 07) define the same curated foc
 
 **Finding a script's active, in-place working copy**
 Since these are templates, if you need the actual copy tied to a specific run's results (not just the template), look in the project's native layout:
-- 1_MVP-PreDock/{Rank1,Rank1-3,All_Rank1-3}/1_LigandSphere/<Ligand>/{Nonrelaxed,Relaxed,Combined}/
-- 1_MVP-PreDock/{Rank1,Rank1-3,All_Rank1-3}/2_GlobalMatrix/{Nonrelaxed,Relaxed,Combined}/
+- 1_MVP-PreDock/{Rank1,Rank1-3}/1_LigandSphere/<Ligand>/{Nonrelaxed,Relaxed,Combined}/
+- 1_MVP-PreDock/{Rank1,Rank1-3}/2_GlobalMatrix/{Nonrelaxed,Relaxed,Combined}/
 - 1_MVP-PreDock/Rank1-3/3_ResidueMatrix/<Ligand>/{Nonrelaxed,Relaxed}/
-- 1_MVP-PreDock/{Rank1,Rank1-3,All_Rank1-3}/4_Hole2/
+- 1_MVP-PreDock/{Rank1,Rank1-3}/4_Hole2/
 - 2.5_Analysis/Apo-PocketGeometry/
 - 4.5_Analysis/MD-LigandAnalysis/
 - 3_Docking/

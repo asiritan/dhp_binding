@@ -46,4 +46,4 @@ VMD, HOLE2 (`hole` binary, Linux), Python 3 with `pandas` and `matplotlib`.
 
 ## Note
 
-This is the canonical copy. Identical working copies exist under `1_MVP-PreDock/{Rank1,Rank1-3,All_Rank1-3}/4_Hole2/` — those are untouched.
+This is the canonical copy. Identical working copies exist under `1_MVP-PreDock/{Rank1,Rank1-3}/4_Hole2/` — those are untouched.

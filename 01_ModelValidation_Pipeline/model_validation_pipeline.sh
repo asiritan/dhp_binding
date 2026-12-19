@@ -6,7 +6,7 @@ set -euo pipefail
 #   bash model_validation_pipeline.sh [/path/to/your/data/dir]
 #
 # The argument is the BASE directory for this run -- point it at any
-# directory laid out like Rank1/, Rank1-3/, or All_Rank1-3/ in this repo
+# directory laid out like Rank1/ or Rank1-3/ in this repo
 # (i.e. containing 1_LigandSphere/, 2_GlobalMatrix/, 3_ResidueMatrix/, and
 # optionally 4_Hole2/). If omitted, BASE defaults to the path below --
 # change that default, or just always pass a path explicitly, to point this

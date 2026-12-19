@@ -25,11 +25,13 @@ Stages 1–5 validate AlphaFold-derived models before docking/MD (pre-dock). Sta
 **Which model set this manuscript uses:** Rank 1 (the top-ranked AlphaFold2 model per system) is the model set that moved forward through docking and MD — the reported MD simulations (stages 6–7) and the manuscript's main validation figures are all based on it. Rank1-3 (top three AF2 models per system) pre-docking validation analysis also exists in this project (stages 1–4) as a broader robustness check, but did not continue past model validation.
 
 **Shared utilities**
+
 label_cleaner.py (in folders 02, 03, 04) — normalizes AlphaFold-style filenames into short run labels. Identical across all three; kept per-folder so each is self-contained and copy-pasteable to a new run directory, matching how the project already duplicates it.
 
 apo_utils.py (folder 06) and md_utils.py (folder 07) define the same curated focus-residue set independently — keep them in sync if that residue selection changes; see the note in each README.
 
 **Finding a script's active, in-place working copy**
+
 Since these are templates, if you need the actual copy tied to a specific run's results (not just the template), look in the project's native layout:
 - 1_MVP-PreDock/{Rank1,Rank1-3}/1_LigandSphere/<Ligand>/{Nonrelaxed,Relaxed,Combined}/
 - 1_MVP-PreDock/{Rank1,Rank1-3}/2_GlobalMatrix/{Nonrelaxed,Relaxed,Combined}/

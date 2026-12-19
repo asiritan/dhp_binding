@@ -32,8 +32,8 @@ analyzed with this pipeline. The same curated pocket-residue set used in
 | `plot_rmsf_ligand.py` | Per-atom RMSF of ligand heavy atoms, colored by element. |
 | `plot_rmsf_pocket.py` | Per-residue C-alpha RMSF of binding-pocket contact residues, colored by domain. |
 | `plot_trajectory.py` | Ligand center-of-mass trajectory (XY plane) with protein C-alpha background. |
-| `plot_hbonds.py` | Hydrogen-bond timeline heatmap (binary) + frequency bar chart. |
-| `plot_hydrophobic.py` | Hydrophobic interaction timeline + frequency. |
+| `plot_hbonds.py` | Hydrogen-bond timeline heatmap (binary) + frequency bar chart (two-panel), plus a single-axis variant with the frequency bar drawn as a semi-transparent gutter at the right edge of the same timeline. |
+| `plot_hydrophobic.py` | Hydrophobic interaction timeline + frequency (two-panel), plus the same gutter-bar variant as `plot_hbonds.py`. |
 | `plot_saltbridges.py` | Salt bridge / ionic interaction timeline + frequency. |
 | `plot_pistacking.py` | Pi-stacking / pi-cation: ring-center distance + ring-normal angle over time. |
 | `plot_contact_frequency.py` | Contact frequency bar chart: % of frames each residue is within cutoff of ligand. |
@@ -52,6 +52,14 @@ analyzed with this pipeline. The same curated pocket-residue set used in
 | `plot_occupancy_bars.py` | Replica-averaged H-bond / hydrophobic-contact occupancy bar charts. |
 | `ben_pocket_statistics.py` | Welch's t-test (replica-mean level) + Benjamini-Hochberg FDR correction on pocket RMSF, ligand RMSD, and ligand functional-group RMSF. |
 
+## Combined all-models timeline (frame-level)
+
+| Script | Purpose |
+|---|---|
+| `export_contact_timeline.py` | Per-replica, frame-by-frame H-bond and hydrophobic contact booleans, exported to CSV (the raw timeline data the per-replica plots above compute internally but don't save). |
+| `plot_contact_timeline_all_models.py` | Combined "time vs. residue, across all replicas for all models" contact-timeline figure from the exported CSVs above — one row per model per residue, shaded by fraction of replicas in contact, with a contact-frequency gutter bar at the right edge. |
+| `backfill_overlay_from_timeline.py` | Regenerates the `plot_hbonds.py`/`plot_hydrophobic.py` gutter-bar single-model variant directly from `export_contact_timeline.py`'s CSVs, without re-running the full MDAnalysis pipeline. |
+
 ## Shared
 
 | Script | Purpose |
@@ -65,3 +73,8 @@ Every script takes its input/output directories as command-line flags — pass `
 any script for its exact options. These are template copies developed and run on
 macOS; `make_companion_pdb.py` is meant to run on the HPC cluster (Stampede3) side,
 inside an AmberTools25 conda environment with `cpptraj` on `PATH`.
+
+**Not included here:** the per-batch Stampede3 job scripts (`run_analysis.sh`,
+`run_ben_analysis*.sh`, `run_*_export.sh`, `run_mmgbsa.sh`) that drive these scripts
+across all systems/replicas on the HPC cluster — they hardcode this project's own
+Stampede3 account paths and aren't part of the portable template set.

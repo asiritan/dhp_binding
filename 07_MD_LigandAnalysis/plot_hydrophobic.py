@@ -16,11 +16,17 @@ from md_utils import VSD_DOMAINS, VSD_COLORS, assign_domain
 
 
 def plot(interaction_data, times, protein, output_prefix="md_analysis"):
-    from plot_hbonds import _timeline_and_freq
+    from plot_hbonds import _timeline_and_freq, _timeline_overlay
     _timeline_and_freq(
         interaction_data["hydrophobic"], times, protein,
         "Hydrophobic Contacts (C–C, 3.9–4.5 Å)",
         f"{output_prefix}_hydrophobic.png",
+        show_all=True,
+    )
+    _timeline_overlay(
+        interaction_data["hydrophobic"], times, protein,
+        "Hydrophobic Contacts (C–C, 3.9–4.5 Å)",
+        f"{output_prefix}_hydrophobic_overlay.png",
         show_all=True,
     )
 

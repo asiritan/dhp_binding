@@ -47,10 +47,14 @@ analyzed with this pipeline. The same curated pocket-residue set used in
 | Script | Purpose |
 |---|---|
 | `export_rmsd_rmsf.py` | Per-replica global protein backbone RMSD, ligand RMSD, and pocket/ligand RMSF, exported to CSV for downstream comparison. |
-| `export_interaction_occupancy.py` | Per-replica H-bond / hydrophobic-contact occupancy, exported to CSV. |
-| `ben_replicate_comparison.py` | Replicate-averaged RMSD/RMSF/ligand-RMSF comparison plots across all systems. |
-| `plot_occupancy_bars.py` | Replica-averaged H-bond / hydrophobic-contact occupancy bar charts. |
+| `export_interaction_occupancy.py` | Per-replica H-bond / hydrophobic-contact occupancy (curated focus-residue lists only), exported to CSV. |
+| `export_contact_summary.py` | Per-replica contact frequency (every dynamically-detected contact residue, not just the curated focus lists) and full interaction-type summary (H-bond/hydrophobic/salt bridge/pi-stacking), exported to CSV. Broader companion to `export_interaction_occupancy.py`. |
+| `ben_replicate_comparison.py` | Replicate-averaged RMSD/RMSF/ligand-RMSF comparison plots across all systems, with and without SD error-bar shading/whiskers. |
+| `plot_occupancy_bars.py` | Replica-averaged H-bond / hydrophobic-contact occupancy bar charts (curated focus-residue lists only). |
+| `plot_contact_frequency_bars.py` | Replica-averaged ligand-contact frequency across all systems, every dynamically-detected contact residue, from `export_contact_summary.py`'s CSV — an all-residue scatter plot, plus per-domain (DI-DIV) scatter and pooled-violin variants, each with and without error bars. |
+| `plot_interaction_summary_comparison.py` | Replica-averaged interaction-type summary from `export_contact_summary.py`'s CSV — per-model and all-models-compiled figures (one per interaction type), with and without error bars. |
 | `ben_pocket_statistics.py` | Welch's t-test (replica-mean level) + Benjamini-Hochberg FDR correction on pocket RMSF, ligand RMSD, and ligand functional-group RMSF. |
+| `ben_interaction_statistics.py` | Welch's t-test + BH-FDR correction (replica-mean level, WT vs. each mutant) on `export_contact_summary.py`'s interaction-type-summary data. |
 
 ## Combined all-models timeline (frame-level)
 

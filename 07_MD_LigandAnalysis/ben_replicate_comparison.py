@@ -132,36 +132,40 @@ def rmsf_ligand_group_mean_sd(per_atom_df):
     return g
 
 
-def plot_rmsd_comparison(metrics_dir, out_dir, rows):
+def plot_rmsd_comparison(metrics_dir, out_dir, rows, show_error=True):
     fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(10, 8), sharex=True)
     for system in SYSTEMS:
         dfs = load_reps(metrics_dir, system, "rmsd")
         time_ns, bb_m, bb_s, lig_m, lig_s = rmsd_mean_sd(dfs)
         color = LINE_COLORS[system]
         ax1.plot(time_ns, bb_m, color=color, lw=1.8, label=system, zorder=3)
-        ax1.fill_between(time_ns, bb_m - bb_s, bb_m + bb_s, color=color, alpha=0.18, linewidth=0, zorder=2)
         ax2.plot(time_ns, lig_m, color=color, lw=1.8, label=system, zorder=3)
-        ax2.fill_between(time_ns, lig_m - lig_s, lig_m + lig_s, color=color, alpha=0.18, linewidth=0, zorder=2)
-        for t, m, s in zip(time_ns, bb_m, bb_s):
-            rows.append({"system": system, "metric": "rmsd_backbone_A", "time_ns": t, "mean": m, "sd": s})
-        for t, m, s in zip(time_ns, lig_m, lig_s):
-            rows.append({"system": system, "metric": "rmsd_ligand_A", "time_ns": t, "mean": m, "sd": s})
+        if show_error:
+            ax1.fill_between(time_ns, bb_m - bb_s, bb_m + bb_s, color=color, alpha=0.18, linewidth=0, zorder=2)
+            ax2.fill_between(time_ns, lig_m - lig_s, lig_m + lig_s, color=color, alpha=0.18, linewidth=0, zorder=2)
+        if rows is not None:
+            for t, m, s in zip(time_ns, bb_m, bb_s):
+                rows.append({"system": system, "metric": "rmsd_backbone_A", "time_ns": t, "mean": m, "sd": s})
+            for t, m, s in zip(time_ns, lig_m, lig_s):
+                rows.append({"system": system, "metric": "rmsd_ligand_A", "time_ns": t, "mean": m, "sd": s})
 
+    err_note = "shaded = SD" if show_error else "no error shading"
     ax1.set_ylabel("Backbone RMSD (Å)")
-    ax1.set_title("Replicate-mean protein backbone RMSD (BEN-bound, n=4 reps/system, shaded = SD)")
+    ax1.set_title(f"Replicate-mean protein backbone RMSD (BEN-bound, n=4 reps/system, {err_note})")
     ax1.legend(loc="upper left", bbox_to_anchor=(1.01, 1), borderaxespad=0)
     ax2.set_ylabel("Ligand (BEN) RMSD (Å)")
     ax2.set_xlabel("Time (ns)")
     ax2.set_title("Replicate-mean benidipine heavy-atom RMSD vs frame 0")
 
     fig.tight_layout()
-    path = os.path.join(out_dir, "ben_rmsd_comparison.png")
+    suffix = "" if show_error else "_noerrorbars"
+    path = os.path.join(out_dir, f"ben_rmsd_comparison{suffix}.png")
     fig.savefig(path, dpi=150, bbox_inches="tight")
     plt.close(fig)
     print(f"Saved: {path}")
 
 
-def plot_rmsf_pocket_comparison(metrics_dir, out_dir, rows):
+def plot_rmsf_pocket_comparison(metrics_dir, out_dir, rows, show_error=True):
     results = {s: rmsf_pocket_mean_sd(load_reps(metrics_dir, s, "rmsf_pocket")) for s in SYSTEMS}
     ref = results["WT"]
     labels = [f"{row.resname}{row.resid}" for row in ref.itertuples()]
@@ -172,28 +176,32 @@ def plot_rmsf_pocket_comparison(metrics_dir, out_dir, rows):
     for i, system in enumerate(SYSTEMS):
         df = results[system]
         offset = (i - (len(SYSTEMS) - 1) / 2) * width
-        ax.bar(x + offset, df["rmsf_mean_A"], width=width, yerr=df["rmsf_sd_A"],
+        yerr = df["rmsf_sd_A"] if show_error else None
+        ax.bar(x + offset, df["rmsf_mean_A"], width=width, yerr=yerr,
                color=SYSTEM_COLORS[system], label=system,
                edgecolor="k", linewidth=0.3,
                error_kw=dict(elinewidth=1.2, capsize=3, capthick=1.2, ecolor="black", zorder=5))
-        for label, row in zip(labels, df.itertuples()):
-            rows.append({"system": system, "metric": "rmsf_ca_A", "pocket_site": label,
-                         "mean": row.rmsf_mean_A, "sd": row.rmsf_sd_A})
+        if rows is not None:
+            for label, row in zip(labels, df.itertuples()):
+                rows.append({"system": system, "metric": "rmsf_ca_A", "pocket_site": label,
+                             "mean": row.rmsf_mean_A, "sd": row.rmsf_sd_A})
 
+    err_note = "error bars = SD" if show_error else "no error bars"
     ax.set_xticks(x)
     ax.set_xticklabels(labels, rotation=45, ha="right")
     ax.set_ylabel("Cα RMSF (Å)")
-    ax.set_title("Replicate-mean pocket-residue Cα RMSF (BEN-bound, n=4 reps/system, error bars = SD)")
+    ax.set_title(f"Replicate-mean pocket-residue Cα RMSF (BEN-bound, n=4 reps/system, {err_note})")
     ax.legend(loc="upper left", bbox_to_anchor=(1.01, 1), borderaxespad=0, title="System")
 
     fig.tight_layout()
-    path = os.path.join(out_dir, "ben_rmsf_comparison.png")
+    suffix = "" if show_error else "_noerrorbars"
+    path = os.path.join(out_dir, f"ben_rmsf_comparison{suffix}.png")
     fig.savefig(path, dpi=150, bbox_inches="tight")
     plt.close(fig)
     print(f"Saved: {path}")
 
 
-def plot_rmsf_ligand_comparison(metrics_dir, out_dir, rows):
+def plot_rmsf_ligand_comparison(metrics_dir, out_dir, rows, show_error=True):
     results = {s: rmsf_ligand_mean_sd(load_reps(metrics_dir, s, "rmsf_ligand")) for s in SYSTEMS}
     ref = results["WT"]
     labels = list(ref["atom_name"])
@@ -204,28 +212,32 @@ def plot_rmsf_ligand_comparison(metrics_dir, out_dir, rows):
     for i, system in enumerate(SYSTEMS):
         df = results[system]
         offset = (i - (len(SYSTEMS) - 1) / 2) * width
-        ax.bar(x + offset, df["rmsf_mean_A"], width=width, yerr=df["rmsf_sd_A"],
+        yerr = df["rmsf_sd_A"] if show_error else None
+        ax.bar(x + offset, df["rmsf_mean_A"], width=width, yerr=yerr,
                color=SYSTEM_COLORS[system], label=system,
                edgecolor="k", linewidth=0.3,
                error_kw=dict(elinewidth=1.2, capsize=3, capthick=1.2, ecolor="black", zorder=5))
-        for label, row in zip(labels, df.itertuples()):
-            rows.append({"system": system, "metric": "rmsf_A", "atom_name": label,
-                         "mean": row.rmsf_mean_A, "sd": row.rmsf_sd_A})
+        if rows is not None:
+            for label, row in zip(labels, df.itertuples()):
+                rows.append({"system": system, "metric": "rmsf_A", "atom_name": label,
+                             "mean": row.rmsf_mean_A, "sd": row.rmsf_sd_A})
 
+    err_note = "error bars = SD" if show_error else "no error bars"
     ax.set_xticks(x)
     ax.set_xticklabels(labels, rotation=90)
     ax.set_ylabel("RMSF (Å)")
-    ax.set_title("Replicate-mean benidipine per-atom RMSF (n=4 reps/system, error bars = SD)")
+    ax.set_title(f"Replicate-mean benidipine per-atom RMSF (n=4 reps/system, {err_note})")
     ax.legend(loc="upper left", bbox_to_anchor=(1.01, 1), borderaxespad=0, title="System")
 
     fig.tight_layout()
-    path = os.path.join(out_dir, "ben_rmsf_ligand_comparison.png")
+    suffix = "" if show_error else "_noerrorbars"
+    path = os.path.join(out_dir, f"ben_rmsf_ligand_comparison{suffix}.png")
     fig.savefig(path, dpi=150, bbox_inches="tight")
     plt.close(fig)
     print(f"Saved: {path}")
 
 
-def plot_rmsf_ligand_grouped(metrics_dir, out_dir, rows):
+def plot_rmsf_ligand_grouped(metrics_dir, out_dir, rows, show_error=True):
     """Same per-atom ligand RMSF data as plot_rmsf_ligand_comparison, but
     collapsed to the 6 LIGAND_GROUPS functional regions -- 6 x-positions
     instead of 37, far less cluttered, no information discarded (full
@@ -240,23 +252,26 @@ def plot_rmsf_ligand_grouped(metrics_dir, out_dir, rows):
     for i, system in enumerate(SYSTEMS):
         g = grouped[system]
         offset = (i - (len(SYSTEMS) - 1) / 2) * width
-        ax.bar(x + offset, g["mean"], width=width, yerr=g["std"],
+        yerr = g["std"] if show_error else None
+        ax.bar(x + offset, g["mean"], width=width, yerr=yerr,
                color=SYSTEM_COLORS[system], label=system,
                edgecolor="k", linewidth=0.3,
                error_kw=dict(elinewidth=1.2, capsize=3, capthick=1.2, ecolor="black", zorder=5))
-        for group_name, row in g.iterrows():
-            rows.append({"system": system, "metric": "rmsf_A", "ligand_group": group_name,
-                         "mean": row["mean"], "sd": row["std"], "n_atoms": int(row["count"])})
+        if rows is not None:
+            for group_name, row in g.iterrows():
+                rows.append({"system": system, "metric": "rmsf_A", "ligand_group": group_name,
+                             "mean": row["mean"], "sd": row["std"], "n_atoms": int(row["count"])})
 
+    err_note = "error bars = SD across atoms in each region" if show_error else "no error bars"
     ax.set_xticks(x)
     ax.set_xticklabels(LIGAND_GROUP_ORDER, rotation=20, ha="right")
     ax.set_ylabel("RMSF (Å)")
-    ax.set_title("Replicate-mean benidipine RMSF by functional region\n"
-                  "(n=4 reps/system, error bars = SD across atoms in each region)")
+    ax.set_title(f"Replicate-mean benidipine RMSF by functional region\n(n=4 reps/system, {err_note})")
     ax.legend(loc="upper left", bbox_to_anchor=(1.01, 1), borderaxespad=0, title="System")
 
     fig.tight_layout()
-    path = os.path.join(out_dir, "ben_rmsf_ligand_grouped.png")
+    suffix = "" if show_error else "_noerrorbars"
+    path = os.path.join(out_dir, f"ben_rmsf_ligand_grouped{suffix}.png")
     fig.savefig(path, dpi=150, bbox_inches="tight")
     plt.close(fig)
     print(f"Saved: {path}")
@@ -300,10 +315,14 @@ def main():
     os.makedirs(args.out_dir, exist_ok=True)
 
     rmsd_rows, rmsf_rows, rmsf_lig_rows, rmsf_lig_group_rows = [], [], [], []
-    plot_rmsd_comparison(args.metrics_dir, args.out_dir, rmsd_rows)
-    plot_rmsf_pocket_comparison(args.metrics_dir, args.out_dir, rmsf_rows)
-    plot_rmsf_ligand_comparison(args.metrics_dir, args.out_dir, rmsf_lig_rows)
-    plot_rmsf_ligand_grouped(args.metrics_dir, args.out_dir, rmsf_lig_group_rows)
+    plot_rmsd_comparison(args.metrics_dir, args.out_dir, rmsd_rows, show_error=True)
+    plot_rmsd_comparison(args.metrics_dir, args.out_dir, None, show_error=False)
+    plot_rmsf_pocket_comparison(args.metrics_dir, args.out_dir, rmsf_rows, show_error=True)
+    plot_rmsf_pocket_comparison(args.metrics_dir, args.out_dir, None, show_error=False)
+    plot_rmsf_ligand_comparison(args.metrics_dir, args.out_dir, rmsf_lig_rows, show_error=True)
+    plot_rmsf_ligand_comparison(args.metrics_dir, args.out_dir, None, show_error=False)
+    plot_rmsf_ligand_grouped(args.metrics_dir, args.out_dir, rmsf_lig_group_rows, show_error=True)
+    plot_rmsf_ligand_grouped(args.metrics_dir, args.out_dir, None, show_error=False)
     plot_rmsf_ligand_heatmap(args.metrics_dir, args.out_dir)
 
     pd.DataFrame(rmsd_rows).to_csv(os.path.join(args.out_dir, "ben_rmsd_replica_mean.csv"), index=False)

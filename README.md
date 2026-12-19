@@ -5,8 +5,7 @@ For results and findings, please read:
 
 This consolidated library of scripts is organized by what stage of the pipeline it belongs to and what it is used for. Each stage/subfolder has its own README with per-script usage details.
 
-These are the canonical, template copies of each script developed with the help of GenAI. Therefore, please exercise caution and discretion when using these scripts for the user's personal systems as they were initially produced to work on a MacOS system and specifically for AlphaFold2 CaV1.2 models.
-Pipeline order
+These are the canonical, template copies of each script developed with the help of GenAI. Therefore, please exercise caution and discretion when using these scripts for the user's personal systems as they were initially produced to work on a MacOS system (except for HOLE2 on a Linux station) and specifically for AlphaFold2 CaV1.2 models.
 
 The project's overall workflow runs roughly in this order:
 

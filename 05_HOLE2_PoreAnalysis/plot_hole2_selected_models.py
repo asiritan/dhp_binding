@@ -24,6 +24,9 @@ import openpyxl
 import pandas as pd
 import matplotlib.pyplot as plt
 
+import plot_style
+plot_style.apply()
+
 EXCEL_FILE = "hole2_cav12models.xlsx"
 TABS = {"Nonrelaxed": "nonrelaxed", "Relaxed": "relaxed"}
 OUT_DIR = Path("plots_selected")

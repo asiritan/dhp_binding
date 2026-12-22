@@ -19,8 +19,9 @@ The project's overall workflow runs roughly in this order:
 | 6 | [`06_Apo_PocketGeometry`](06_Apo_PocketGeometry) | Apo (no-ligand) pocket-geometry comparison, relaxed vs. nonrelaxed | `2.5_Analysis/Apo-PocketGeometry/` |
 | 7 | [`07_MD_LigandAnalysis`](07_MD_LigandAnalysis) | Full ligand-bound MD trajectory analysis (RMSD/RMSF, contacts, H-bonds, etc.) | `4.5_Analysis/MD-LigandAnalysis/` |
 | 8 | [`08_Docking`](08_Docking) | AutoDock Vina docking of benidipine into validated receptor models (cation + neutral states), plus score plotting/stats | `3_Docking/` |
+| 9 | [`09_MD_Simulation_Setup`](09_MD_Simulation_Setup) | Positional-restraint generation + SLURM job driver for minimization/equilibration/production | Stampede3 (not mirrored into the project's local file layout) |
 
-Stages 1–5 validate AlphaFold-derived models before docking/MD (pre-dock). Stage 8 docks the ligand into those validated models. Stage 6 looks at apo MD starting structures. Stage 7 analyzes the production ligand-bound MD trajectories.
+Stages 1–5 validate AlphaFold-derived models before docking/MD (pre-dock). Stage 8 docks the ligand into those validated models. Stage 6 looks at apo MD starting structures. Stage 7 analyzes the production ligand-bound MD trajectories. Stage 9 is numbered last (added after the original 01-08 sweep) but runs chronologically before stages 6/7 — it's what actually sets up and runs the MD itself.
 
 **Which model set this manuscript uses:** Rank 1 (the top-ranked AlphaFold2 model per system) is the model set that moved forward through docking and MD — the reported MD simulations (stages 6–7) and the manuscript's main validation figures are all based on it. Rank1-3 (top three AF2 models per system) pre-docking validation analysis also exists in this project (stages 1–4) as a broader robustness check, but did not continue past model validation.
 

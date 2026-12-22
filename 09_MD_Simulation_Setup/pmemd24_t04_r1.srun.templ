@@ -1,0 +1,185 @@
+#!/bin/bash
+#
+# pmemd24_t04_r1.srun.templ
+#
+# Per-GPU-rank AMBER PMEMD minimization -> equilibration -> production driver,
+# generalized from this project's CaV1.2/Stampede3 run so it can be reused for
+# another ion channel and/or another SLURM cluster. Launched once per replica
+# as one "task" of an outer multi-program srun/ibrun job (RUNNUM and
+# SLURM_PROCID come from that outer launcher, which is cluster-specific and
+# not part of this template).
+#
+# ===========================================================================
+# CUSTOMIZE FOR YOUR CLUSTER / CHANNEL (all other logic below is generic):
+#   AMBER_ENV_SCRIPT   - path to the shell script that puts pmemd/pmemd.cuda
+#                        on PATH (module loads, conda activate, etc.)
+#   SKIP_GPU_ASSIGN    - set to 1 on a cluster that doesn't use
+#                        CUDA_VISIBLE_DEVICES=<rank-from-outer-launcher>
+#   INIT_PREFIX / MINI_PREFIX / EQUI_PREFIX_FMT / PROD_PREFIX_FMT
+#                      - file-naming convention (defaults match CHARMM-GUI's
+#                        own step5/step6/step7 convention; override if your
+#                        setup uses something else)
+#   EQUIL_NSTEPS, EQUIL_FC
+#                      - number of equilibration stages and their dihedral
+#                        restraint force constants (dihe.restraint only)
+#   PROD_NSTEPS        - number of production segments to run
+#   PROD_SCHEDULE      - the lateral/positional restraint-tapering table for
+#                        production (see below); leave empty for a channel
+#                        with no custom restraint tapering at all
+# ===========================================================================
+
+set -u
+
+pwd
+
+# --- GPU rank assignment (Stampede3-style multi-program srun) ---
+# On a cluster where Slurm/ibrun already pins one GPU per task, set
+# SKIP_GPU_ASSIGN=1 and this block is skipped.
+if [ "${SKIP_GPU_ASSIGN:-0}" != "1" ]; then
+    export CUDA_VISIBLE_DEVICES="${RUNNUM:?Set RUNNUM (the outer launcher per-task GPU index) or SKIP_GPU_ASSIGN=1}"
+    nvidia-smi > "nvidia_smi_${SLURM_PROCID:-0}.log"
+fi
+
+# --- Amber environment ---
+AMBER_ENV_SCRIPT="${AMBER_ENV_SCRIPT:-/work2/10733/asiritanapivat/stampede3/amber_pmemd_tests_july25/pmemd24_cuda_nompi/amber.sh}"
+if [ ! -f "${AMBER_ENV_SCRIPT}" ]; then
+    echo "Error: AMBER_ENV_SCRIPT (${AMBER_ENV_SCRIPT}) not found." >&2
+    echo "Set AMBER_ENV_SCRIPT to your cluster's Amber setup script before running this template." >&2
+    exit 1
+fi
+. "${AMBER_ENV_SCRIPT}"
+
+# Amber executables (CPU for minimization, GPU for equilibration/production)
+amberCPU="${AMBER_CPU_EXE:-pmemd}"
+amberGPU="${AMBER_GPU_EXE:-pmemd.cuda}"
+
+# File-naming convention -- defaults match CHARMM-GUI's own step5/6/7 output
+init="${INIT_PREFIX:-step5_input}"
+mini_prefix="${MINI_PREFIX:-step6.0_minimization}"
+equi_prefix="${EQUI_PREFIX_FMT:-step6.%d_equilibration}"
+prod_prefix="${PROD_PREFIX_FMT:-step7.%d_production}"
+
+# Equilibration: number of stages and their dihedral-restraint force
+# constants (applied to dihe.restraint only, if that file exists; independent
+# of the lateral/positional restraint schedule below). Dummy '' at index 0 so
+# EQUIL_FC[1]..EQUIL_FC[N] align with the 1-based stage counter.
+EQUIL_NSTEPS="${EQUIL_NSTEPS:-6}"
+if [ -n "${EQUIL_FC:-}" ]; then
+    read -r -a equil_fc <<< "${EQUIL_FC}"
+else
+    equil_fc=('' '250.0' '100.0' '50.0' '50.0' '25.0' '0.0')
+fi
+
+# Production: total segments to run, and the lateral/positional
+# restraint-tapering schedule. Each PROD_SCHEDULE entry is
+# "<last_step_of_tier>:<force_constant>:<mdin_template_suffix>", read in
+# order; the first tier whose last_step >= current step number is used. Any
+# step past the last tier's last_step falls back to the plain, unrestrained
+# ${prod_prefix}.mdin (no templating). Set PROD_SCHEDULE="" for a protocol
+# with no custom restraint tapering at all (every production step just runs
+# the plain mdin from the first step).
+#
+# Default below reproduces this project's CaV1.2 schedule: steps 1-5 at
+# fc=2.5 on the whole protein, 6-10 at fc=2.5 restricted to the pore domain,
+# then the pore domain's force constant decays 1 -> 0.5 -> 0.25 through step
+# 60, backbone-only at fc=0.1 through step 80, unrestrained from 81 on.
+# mdin_template_suffix "all"/"PD"/"PD_BB" map to
+# step7_production_restraints_<suffix>.mdin (the force-constant placeholder
+# "RestraintForce" inside each, written by create_xy_restraints_updated.py's
+# companion .rst files, is substituted here via sed for each tier).
+PROD_NSTEPS="${PROD_NSTEPS:-1000}"
+if [ -n "${PROD_SCHEDULE:-}" ]; then
+    IFS=';' read -r -a prod_schedule <<< "${PROD_SCHEDULE}"
+else
+    prod_schedule=(
+        "5:2.5:all"
+        "10:2.5:PD"
+        "20:1:PD"
+        "30:0.5:PD"
+        "60:0.25:PD"
+        "80:0.1:PD_BB"
+    )
+fi
+
+echo ">> Starting run at: $(date)"
+
+# --- Minimization phase ---
+if [ -e dihe.restraint ]; then
+    sed -e "s/FC/250.0/g" dihe.restraint > "${mini_prefix}.rest"
+fi
+${amberCPU} -O -i "${mini_prefix}.mdin" -p "${init}.parm7" -c "${init}.rst7" \
+    -o "${mini_prefix}.mdout" -r "${mini_prefix}.rst7" -inf "${mini_prefix}.mdinfo" -ref "${init}.rst7"
+
+if [ ! -f "${mini_prefix}.rst7" ]; then
+    echo "Error: ${mini_prefix}.rst7 not found. Minimization failed."
+    exit 1
+fi
+
+# --- Equilibration phase ---
+cnt=1
+while [ ${cnt} -le "${EQUIL_NSTEPS}" ]; do
+    pcnt=$((cnt - 1))
+    istep=$(printf "${equi_prefix}" ${cnt})
+    pstep=$(printf "${equi_prefix}" ${pcnt})
+
+    if [ ${cnt} -eq 1 ]; then
+        pstep=${mini_prefix}
+    fi
+
+    if [[ -e dihe.restraint && ${cnt} -lt "${EQUIL_NSTEPS}" ]]; then
+        sed -e "s/FC/${equil_fc[${cnt}]}/g" dihe.restraint > "${istep}.rest"
+    fi
+
+    echo ">> Now running ${istep} using ${pstep}.rst7 as input"
+    ${amberGPU} -O -i "${istep}.mdin" -p "${init}.parm7" -c "${pstep}.rst7" \
+        -o "${istep}.mdout" -r "${istep}.rst7" -inf "${istep}.mdinfo" -ref "${init}.rst7" -x "${istep}.nc"
+
+    if [ ! -f "${istep}.rst7" ]; then
+        echo "Error: ${istep}.rst7 not found. Equilibration step ${cnt} failed."
+        exit 1
+    fi
+
+    ((cnt++))
+done
+
+# --- Production phase ---
+cnt=1
+while [ ${cnt} -le "${PROD_NSTEPS}" ]; do
+    pcnt=$((cnt - 1))
+    istep=$(printf "${prod_prefix}" ${cnt})
+    pstep=$(printf "${prod_prefix}" ${pcnt})
+
+    if [ ${cnt} -eq 1 ]; then
+        pstep=$(printf "${equi_prefix}" "${EQUIL_NSTEPS}")
+    fi
+
+    # Find the first restraint tier whose range covers this step number;
+    # fall back to the plain, unrestrained mdin if none matches.
+    tier_matched=0
+    for entry in "${prod_schedule[@]:-}"; do
+        [ -z "${entry}" ] && continue
+        IFS=':' read -r tier_end tier_fc tier_suffix <<< "${entry}"
+        if [ ${cnt} -le "${tier_end}" ]; then
+            sed -e "s/RestraintForce/${tier_fc}/g" \
+                "step7_production_restraints_${tier_suffix}.mdin" > "${istep}.mdin"
+            tier_matched=1
+            break
+        fi
+    done
+    if [ ${tier_matched} -eq 0 ]; then
+        cp step7_production.mdin "${istep}.mdin"
+    fi
+
+    echo ">> Now running ${istep} using ${pstep}.rst7 as input"
+    ${amberGPU} -O -i "${istep}.mdin" -p "${init}.parm7" -c "${pstep}.rst7" \
+        -o "${istep}.mdout" -r "${istep}.rst7" -inf "${istep}.mdinfo" -x "${istep}.nc" -ref "${init}.rst7"
+
+    if [ ! -f "${istep}.nc" ]; then
+        echo "Error: ${istep}.nc not found. Production step ${cnt} failed."
+        exit 1
+    fi
+
+    ((cnt++))
+done
+
+echo ">> Finished at $(date)"

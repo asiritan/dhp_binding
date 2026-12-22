@@ -1,0 +1,27 @@
+{
+  "_comment": "Example restraint config for a CaV1.2 tetrameric pseudo-symmetric channel (this project). residue_ranges use sequential 1-based protein-residue indexing (use_pdb_numbers=false) across all 4 domains concatenated; switch 'numbering' to 'pdb' in the CLI to use native PDB residue numbers instead. Copy this file and edit residue_ranges/fxyz for a different channel.",
+  "numbering": "sequential",
+  "restraint_sets": [
+    {
+      "name": "Full Restraint (All Atoms)",
+      "output_file": "restraints_xy_all.rst",
+      "residue_ranges": "111-792,877-1659",
+      "selected_atoms": [],
+      "fxyz": [1, 1, 0]
+    },
+    {
+      "name": "Pore Domain Restraint (All Atoms)",
+      "output_file": "restraints_xy_PD.rst",
+      "residue_ranges": "250-446,635-781,1034-1196,1393-1531",
+      "selected_atoms": [],
+      "fxyz": [1, 1, 0]
+    },
+    {
+      "name": "Pore Domain Restraint (Backbone Only)",
+      "output_file": "restraints_xy_PD_BB.rst",
+      "residue_ranges": "250-446,635-781,1034-1196,1393-1531",
+      "selected_atoms": ["CA", "C", "O", "N"],
+      "fxyz": [1, 1, 0]
+    }
+  ]
+}

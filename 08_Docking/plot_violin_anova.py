@@ -28,11 +28,15 @@ CRYSTAL_STRUCTURES = ["8FD7", "8HMB"]
 # Y-axis limits — set to None to auto-scale
 AFFINITY_YLIM = (None, None)  # e.g. (-12, -6)
 
-# Mutation zoom — show only specific mutations (None = all)
-ZOOM_MUTATIONS = None         # e.g. ["WT", "G402S", "I1186T"]
+# Mutation zoom — show only specific mutations (None = all).
+# Main-text Fig 6: restricted to the 5 systems actually carried into MD
+# (matches plot_violin_SI.py's FOCUSED_AF2) -- G406R/T1056Y were screened
+# early on but dropped from this manuscript's scope (see 3_Docking/README.md);
+# crystal structures (8FD7, 8HMB) are always kept regardless of this filter.
+ZOOM_MUTATIONS = ["WT", "E1135K", "G402S", "I1186T", "Q1060M"]
 
 # Replicate zoom — show only specific replicates (None = all R1-R3)
-ZOOM_REPLICATES = None        # e.g. ["R1"] | ["R1", "R2"] | None
+ZOOM_REPLICATES = ["R1"]      # e.g. ["R1"] | ["R1", "R2"] | None
 
 # Crystal structure marker
 CRYSTAL_MARKER = "D"
@@ -47,19 +51,44 @@ JITTER_SEED = 42
 ALPHA = 0.05
 
 # ── Fellowship-ready font sizes (bigger than the working-draft plot) ──
-FONT_AXIS_LABEL = 20
-FONT_TICK       = 16
-FONT_TITLE      = 20
-FONT_LEGEND     = 14
+FONT_AXIS_LABEL = 24
+FONT_TICK       = 20
+FONT_TITLE      = 24
+FONT_LEGEND     = 16
 FONT_LETTER     = 15
-FONT_HEADLINE_SIG = 20
+FONT_HEADLINE_SIG = 24
+
+# ── Median-line visibility ──────────────────────────────────
+# The median line is drawn in the violin's own fill color, which makes it
+# nearly invisible for pale palette entries (WT, 8HMB). Darken every median
+# line toward black by MEDIAN_DARKEN_FACTOR; pale groups get an extra-dark
+# override so the line reads clearly against their light fill.
+MEDIAN_DARKEN_FACTOR   = 0.45
+MEDIAN_DARKEN_OVERRIDE = {"WT": 0.12, "8HMB": 0.12}
+MEDIAN_LINE_WIDTH = 2.4
+MEDIAN_LINE_ALPHA = 0.95
 # ============================================================
 
 if isinstance(ZOOM_REPLICATES, str):
     ZOOM_REPLICATES = [ZOOM_REPLICATES]
 
-OUTPUT_PNG  = f"results/{RECEPTOR}/violin_{LIGAND_TYPE}_{ZOOM_REPLICATES}_anova.png"
-OUTPUT_CSV  = f"results/{RECEPTOR}/violin_{LIGAND_TYPE}_{ZOOM_REPLICATES}_anova.csv"
+
+def _replicate_label(zoom):
+    """Clean filename label: None/[] -> 'R1-R3', one rank -> that rank,
+    several -> '<first>-<last>' (matches the existing violin_neutral_R1_anova.png /
+    _R2_ / _R3_ / _R1-R3_ naming already referenced by the manuscript figure
+    manifest -- the raw str(list) used before this fix produced bracketed,
+    quoted filenames like violin_neutral_['R1']_anova.png instead)."""
+    if not zoom:
+        return "R1-R3"
+    if len(zoom) == 1:
+        return zoom[0]
+    return f"{zoom[0]}-{zoom[-1]}"
+
+
+REPLICATE_LABEL = _replicate_label(ZOOM_REPLICATES)
+OUTPUT_PNG  = f"results/{RECEPTOR}/violin_{LIGAND_TYPE}_{REPLICATE_LABEL}_anova.png"
+OUTPUT_CSV  = f"results/{RECEPTOR}/violin_{LIGAND_TYPE}_{REPLICATE_LABEL}_anova.csv"
 
 # ── Parse vina log ───────────────────────────────────────────
 def parse_vina_log(log_path, ligand_type_label):
@@ -125,6 +154,20 @@ def parse_pdb_name(name):
     return name, "crystal", ""
 
 # ── Color utilities ──────────────────────────────────────────
+# Publication-wide mutant/system palette (matches combined_violin.py's
+# MUTATION_COLORS and the manuscript's Fig. 6 color key in FIGURE_MANIFEST.md) --
+# not the generic BASE_COLORS cycling this script used before 2026-12-19.
+MUTATION_COLORS = {
+    "WT":     "#E8DFC8",
+    "E1135K": "#9ACD32",
+    "G402S":  "#228B22",
+    "I1186T": "#6E3678",
+    "Q1060M": "#007A82",
+    "8FD7":   "#808080",
+    "8HMB":   "#BFBFBF",
+}
+# Fallback for any group outside the established palette (e.g. G406R/T1056Y,
+# if ZOOM_MUTATIONS is widened back to the full AF2 screen).
 BASE_COLORS = [
     "#E53935",  # red
     "#8E24AA",  # purple
@@ -148,6 +191,13 @@ def shade(hex_color, factor):
     r = int(r + (255 - r) * (1 - factor))
     g = int(g + (255 - g) * (1 - factor))
     b = int(b + (255 - b) * (1 - factor))
+    return f"#{r:02x}{g:02x}{b:02x}"
+
+def darken(hex_color, factor):
+    """factor in [0, 1]: 0 -> black, 1 -> unchanged."""
+    h = hex_color.lstrip("#")
+    r, g, b = [int(h[i:i+2], 16) for i in (0, 2, 4)]
+    r, g, b = int(r * factor), int(g * factor), int(b * factor)
     return f"#{r:02x}{g:02x}{b:02x}"
 
 # ── Load and prepare data ────────────────────────────────────
@@ -186,12 +236,24 @@ if ZOOM_MUTATIONS:
         print(f"ERROR: No data found for mutations: {ZOOM_MUTATIONS}")
         sys.exit(1)
 
-# Crystal structures first (in the order given by CRYSTAL_STRUCTURES),
-# then mutations alphabetically
-crystal_muts  = [s for s in CRYSTAL_STRUCTURES if s in df["mutation"].unique()]
-other_muts    = sorted(df[df["responsive"] == "R"]["mutation"].unique())
-mutations     = crystal_muts + other_muts
-mut_colors    = {m: BASE_COLORS[i % len(BASE_COLORS)] for i, m in enumerate(mutations)}
+# Crystal structures first (in the order given by CRYSTAL_STRUCTURES), then
+# mutations in the manuscript's own canonical order (matches MUTATION_COLORS /
+# combined_violin.py / the reference figure) -- not alphabetical, which would
+# put WT last instead of first.
+CANONICAL_MUTATION_ORDER = ["WT", "E1135K", "G402S", "I1186T", "Q1060M"]
+crystal_muts   = [s for s in CRYSTAL_STRUCTURES if s in df["mutation"].unique()]
+present_muts   = set(df[df["responsive"] == "R"]["mutation"].unique())
+other_muts     = [m for m in CANONICAL_MUTATION_ORDER if m in present_muts]
+other_muts    += sorted(present_muts - set(other_muts))  # anything outside the canonical list (e.g. G406R/T1056Y)
+mutations      = crystal_muts + other_muts
+_fallback_i   = 0
+mut_colors    = {}
+for m in mutations:
+    if m in MUTATION_COLORS:
+        mut_colors[m] = MUTATION_COLORS[m]
+    else:
+        mut_colors[m] = BASE_COLORS[_fallback_i % len(BASE_COLORS)]
+        _fallback_i += 1
 mut_positions = {m: i for i, m in enumerate(mutations)}
 
 present_replicates = sorted(df[df["responsive"] == "R"]["replicate"].unique())
@@ -290,8 +352,10 @@ for mut in mutations:
 
     median = np.median(sub)
     half_w = min(kde(np.array([median]))[0] / kde_vals.max() * (VIOLIN_WIDTH / 2) * 0.4, 0.4)
+    median_color = darken(color, MEDIAN_DARKEN_OVERRIDE.get(mut, MEDIAN_DARKEN_FACTOR))
     ax.hlines(median, pos - half_w, pos + half_w,
-              color=color, linewidth=1.2, alpha=0.4, zorder=3)
+              color=median_color, linewidth=MEDIAN_LINE_WIDTH, alpha=MEDIAN_LINE_ALPHA,
+              zorder=4)
 
 # Draw dots — crystal on top, then R1, then R2/R3 underneath
 for pass_label in ["replicate_bg", "replicate_r1", "crystal"]:
@@ -347,24 +411,23 @@ group_max = {m: df[df["mutation"] == m]["affinity"].max() for m in stat_groups}
 def fmt_p(p):
     return "p<0.0001" if p < 0.0001 else f"p={p:.3g}"
 
-# Build one grouping "row" per CLD letter. Each row gets a p-value:
+# Each CLD letter becomes a star COUNT instead of a letter + bracket: group
+# 'a' (the first/lowest-mean group) -> "*", group 'b' -> "**", etc. Same
+# number of stars above two violins = NOT significantly different; different
+# counts = significantly different -- this also folds the old separate
+# 8FD7-vs-8HMB headline bracket into the same uniform scheme (both crystal
+# structures just end up sharing a star count, same as any other group pair).
+# Within-group p-value:
 #   - multi-member group -> the MIN pairwise p-value among its members
 #     (the closest call within the group; all others are less significant)
 #   - singleton group     -> the p-value vs its nearest-mean neighbor
 #     (the comparison that makes it stand alone)
-row_specs = []
+star_groups = []
 for i, s in enumerate(letter_sets):
-    letter = chr(ord("a") + i) if i < 26 else f"z{i}"
-    xs = sorted(mut_positions[g] for g in s)
-    contiguous = (xs[-1] - xs[0] + 1) == len(xs)
+    stars = "*" * (i + 1)
     if len(s) >= 2:
         p_val = min(pairwise_padj[frozenset(pair)] for pair in combinations(s, 2))
-        label = f"{letter}  ({fmt_p(p_val)})"
     else:
-        # Report the p-value against the nearest-mean group it is actually
-        # significantly different from (the comparison that explains why
-        # it can't join a neighboring letter group), not just the nearest
-        # mean overall (which can itself be non-significant).
         g = next(iter(s))
         by_distance = sorted((o for o in stat_groups if o != g),
                               key=lambda o: abs(group_means[o] - group_means[g]))
@@ -372,60 +435,20 @@ for i, s in enumerate(letter_sets):
                         if not pairwise_nonsig.get(frozenset((g, o)), True)),
                        by_distance[0])
         p_val = pairwise_padj[frozenset((g, blocker))]
-        label = f"{letter}  ({fmt_p(p_val)} vs {blocker})"
-    row_specs.append({"letter": letter, "xs": xs, "contiguous": contiguous,
-                       "members": s, "label": label})
+    members = [m for m in mutations if m in s]
+    star_groups.append({"stars": stars, "members": members, "p_val": p_val})
 
-# Groups whose members are adjacent on the x-axis sit right above their own
-# violins. Groups whose members are spread across the axis are lifted above
-# all the data (their line would otherwise cut through unrelated violins).
-local_specs    = [r for r in row_specs if r["contiguous"]]
-spanning_specs = sorted((r for r in row_specs if not r["contiguous"]),
-                         key=lambda r: r["xs"][-1] - r["xs"][0])
+# One asterisk annotation centered above each violin's own peak -- no
+# brackets/connecting lines needed, since the star count itself encodes the
+# grouping.
+for sg in star_groups:
+    for m in sg["members"]:
+        y = group_max[m] + span * 0.05
+        ax.text(mut_positions[m], y, sg["stars"], ha="center", va="bottom",
+                fontsize=FONT_HEADLINE_SIG, fontweight="bold", color="#222222", zorder=8)
 
-current_top = overall_max
-for r in local_specs:
-    y = max(group_max[m] for m in r["members"]) + span * 0.05
-    x1, x2 = r["xs"][0], r["xs"][-1]
-    if len(r["members"]) >= 2:
-        ax.plot([x1, x2], [y, y], color="#999999", linewidth=1.1, zorder=7)
-    # Letter + p-value sit at the top of the shared line, touching it
-    ax.text((x1 + x2) / 2, y, r["label"], ha="center", va="bottom",
-            fontsize=FONT_LETTER, fontweight="bold", color="#222222", zorder=8)
-    current_top = max(current_top, y + span * 0.03)
-
-base_spanning = current_top + span * 0.05
-for k, r in enumerate(spanning_specs):
-    y = base_spanning + k * span * 0.08
-    x1, x2 = r["xs"][0], r["xs"][-1]
-    ax.plot([x1, x2], [y, y], color="#999999", linewidth=1.1, zorder=7)
-    for g in r["members"]:
-        x = mut_positions[g]
-        ax.plot([x, x], [y, group_max[g] + span * 0.02],
-                color="#999999", linewidth=0.8, linestyle=":", zorder=7)
-    # Letter + p-value sit at the top of the shared line, touching it
-    ax.text((x1 + x2) / 2, y, r["label"], ha="center", va="bottom",
-            fontsize=FONT_LETTER, fontweight="bold", color="#222222", zorder=8)
-    current_top = y + span * 0.03
-
-# Headline comparison: explicit bracket for the two experimental
-# structures requested (8FD7 vs 8HMB), with asterisk significance
-headline_pair = frozenset(crystal_muts) if len(crystal_muts) == 2 else None
-bracket_top = current_top
-if headline_pair and headline_pair in pairwise_padj:
-    x1, x2 = sorted(mut_positions[m] for m in crystal_muts)
-    p_adj  = pairwise_padj[headline_pair]
-    stars  = p_to_stars(p_adj)
-    y = current_top + span * 0.08
-    h = span * 0.035
-    ax.plot([x1, x1, x2, x2], [y, y + h, y + h, y],
-            lw=2.0, color="black", zorder=9)
-    ax.text((x1 + x2) / 2, y + h, f"{stars} (p={p_adj:.3g})",
-            ha="center", va="bottom", fontsize=FONT_HEADLINE_SIG,
-            fontweight="bold", zorder=9)
-    bracket_top = y + h + span * 0.10
-
-ax.set_ylim(overall_min - span * 0.15, bracket_top)
+top_y = max(group_max[m] for m in stat_groups) + span * 0.18
+ax.set_ylim(overall_min - span * 0.15, top_y)
 
 # ── Axis formatting ──────────────────────────────────────────
 ax.set_xticks(range(len(mutations)))
@@ -477,15 +500,29 @@ ax.legend(handles=legend_elements, loc="upper left",
 n_total    = len(stat_df)
 df_between = len(stat_groups) - 1
 df_within  = n_total - len(stat_groups)
+
+pose_counts = {len(group_values[m]) for m in stat_groups}
+if len(pose_counts) == 1:
+    n_desc = f"n = {pose_counts.pop()} docking modes per group (single Vina run)"
+else:
+    n_desc = f"n = {min(pose_counts)}-{max(pose_counts)} docking modes per group (single Vina run)"
+
+group_rows = [
+    f"{sg['stars']:<8}{', '.join(sg['members'])}  (within-group min {fmt_p(sg['p_val'])})"
+    for sg in sorted(star_groups, key=lambda sg: len(sg["stars"]))
+]
+
 stats_text = "\n".join([
     f"One-way ANOVA:  F({df_between}, {df_within}) = {anova_f:.2f},  p = {anova_p:.3g}"
     f"   |   Tukey HSD post-hoc (α = {ALPHA})",
-    "Letters denote statistical grouping — groups sharing a letter are not significantly different",
-    "*  p<0.05      **  p<0.01      ***  p<0.001      ns  not significant",
+    "Same number of asterisks = statistically similar (not significantly different);",
+    "different numbers of asterisks = significantly different",
+    f"Pose-level comparison: {n_desc}",
+    *group_rows,
     f"Full pairwise Tukey HSD results: {OUTPUT_CSV}",
 ])
 ax.text(0.5, -0.22, stats_text, transform=ax.transAxes,
-        ha="center", va="top", fontsize=FONT_LEGEND, color="#333333")
+        ha="center", va="top", fontsize=FONT_LEGEND, color="#333333", family="monospace")
 
 plt.tight_layout()
 os.makedirs(os.path.dirname(OUTPUT_PNG), exist_ok=True)

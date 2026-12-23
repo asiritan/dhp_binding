@@ -1,5 +1,6 @@
 import re
 import os
+import math
 import colorsys
 import sys
 import glob
@@ -7,6 +8,16 @@ import pandas as pd
 import matplotlib.pyplot as plt
 import matplotlib.ticker as ticker
 from matplotlib.patches import Patch
+
+
+def fmt_sig(v, sig=3, signed=False):
+    """Exactly `sig` significant figures, trailing zeros kept (unlike '%.3g',
+    which would print E1135K's +0.080 difference as '+0.08')."""
+    d = 0 if v == 0 else max(sig - int(math.floor(math.log10(abs(v)))) - 1, 0)
+    s = f"{v:.{d}f}"
+    if signed and v > 0:
+        s = "+" + s
+    return s
 
 # ============================================================
 #   EDIT THESE BEFORE EACH RUN
@@ -23,12 +34,12 @@ AF2_RANK           = "R1"
 DPI                = 300
 
 # ── Font sizes (same as the violin figures) ──
-FONT_AXIS_LABEL = 20
-FONT_TICK       = 16
-FONT_TITLE      = 20
-FONT_LEGEND     = 14
-FONT_VALUE      = 14
-FONT_SIDE       = 15
+FONT_AXIS_LABEL = 24
+FONT_TICK       = 20
+FONT_TITLE      = 24
+FONT_LEGEND     = 16
+FONT_VALUE      = 17
+FONT_SIDE       = 18
 
 # Colors copied from plot_violin_SI.py (focused-plot scheme)
 COLORS = {
@@ -122,10 +133,10 @@ def bar_plot(values, title, xlabel, out_png, difference=False):
     for y, v in zip(ypos, vals):
         if difference:
             ha = "left" if v >= 0 else "right"
-            ax.text(v + (pad if v >= 0 else -pad), y, f"{v:+.3f}", va="center", ha=ha,
+            ax.text(v + (pad if v >= 0 else -pad), y, fmt_sig(v, signed=True), va="center", ha=ha,
                     fontsize=FONT_VALUE, fontweight="bold", color="#222222")
         else:
-            ax.text(v - pad, y, f"{v:.3f}", va="center", ha="right",
+            ax.text(v - pad, y, fmt_sig(v), va="center", ha="right",
                     fontsize=FONT_VALUE, fontweight="bold", color="#222222")
 
     n_exp = sum(s in CRYSTAL_STRUCTURES for s in names)
